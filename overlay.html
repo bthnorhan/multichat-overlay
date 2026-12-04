@@ -46,7 +46,8 @@
 <div id="chat"></div>
 <div id="status"></div>
 <script type="module">
-import { decode, twitchEvent, kickEvent, kickUrl, kickSubBadges, kickSubBadge, badgeMap, emoteMap, applyEmotes } from './lib.js';
+// Bump v with every lib.js change, or a cached old copy breaks this page.
+import { decode, twitchEvent, kickEvent, kickUrl, kickSubBadges, kickSubBadge, badgeMap, emoteMap, applyEmotes } from './lib.js?v=2';
 
 // On GitHub Pages kick.json is read straight from the repo, so a key update needs no new Pages build.
 const pages = location.hostname.match(/^([\w-]+)\.github\.io$/);

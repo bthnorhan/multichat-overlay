@@ -133,7 +133,8 @@
 </main>
 
 <script type="module">
-import { DEFAULTS, FONTS, clean, encode, decode, kickRoomId } from './lib.js';
+// Bump v with every lib.js change, or a cached old copy breaks this page.
+import { DEFAULTS, FONTS, clean, encode, decode, kickRoomId } from './lib.js?v=2';
 
 const form = document.forms[0];
 const f = form.elements;
