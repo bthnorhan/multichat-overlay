@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multichat Overlay</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #15151a; color: #e8e8ee; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  header { grid-column: 1 / -1; padding-bottom: 16px; border-bottom: 1px solid #2c2c36; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+  header p { margin: 4px 0 0; color: #9a9aab; }
+  fieldset { display: grid; gap: 10px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid #2c2c36; border-radius: 10px; }
+  legend { display: none; }
+  [hidden] { display: none !important; }
+  .danger { background: #c62828; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tabs button { flex: auto; padding: 6px; background: #1e1e26; color: #9a9aab; font-size: 13px; font-weight: 500; }
+  .tabs button[aria-selected=true] { background: #a970ff; color: #fff; }
+  label { display: grid; grid-template-columns: 1fr 160px; gap: 10px; align-items: center; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #3a3a48; border-radius: 6px; background: #1e1e26; color: inherit; }
+  input[type=color] { width: 100%; height: 32px; padding: 0; border: 0; background: none; }
+  input[type=checkbox] { justify-self: start; width: 18px; height: 18px; }
+  .hint { margin: 0; color: #9a9aab; font-size: 13px; }
+  .hint a { color: #a970ff; }
+  .side { position: sticky; top: 24px; display: grid; gap: 12px; }
+  .preview { height: 420px; border: 1px solid #2c2c36; border-radius: 10px; overflow: hidden; background: repeating-conic-gradient(#2a2a33 0 25%, #1e1e26 0 50%) 0 0 / 20px 20px; }
+  /* Matching the overlay's light scheme keeps the iframe transparent on this dark page. */
+  iframe { width: 100%; height: 100%; border: 0; color-scheme: light; }
+  .link { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  button { padding: 6px 14px; border: 0; border-radius: 6px; background: #a970ff; color: #fff; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Multichat Overlay</h1>
+    <p>Twitch ve Kick chat'ini yayında tek bir katmanda göster. Ayarla, linki kopyala, OBS ya da Streamlabs'e ekle.</p>
+  </header>
+
+  <form>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <fieldset>
+      <legend>Kanallar</legend>
+      <label>Twitch kanalı <input type="text" name="tw" placeholder="kanal_adi" autocomplete="off"></label>
+      <label>Kick kanalı <input type="text" name="kick" placeholder="kanal-adi" autocomplete="off"></label>
+      <label>Kick chat numarası <input type="text" name="kid" placeholder="otomatik bulunur" autocomplete="off"></label>
+      <p class="hint" id="kickStatus"></p>
+      <p class="hint" id="kickHelp" hidden>Otomatik bulunamadı. <a id="kickLink" target="_blank" rel="noopener">Bu sayfayı aç</a>, içeriğin tamamını kopyala (Ctrl+A, Ctrl+C) ve "Kick chat numarası" kutusuna yapıştır.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Yazı</legend>
+      <label>Font <select name="font"></select></label>
+      <label>Font boyutu (px) <input type="number" name="size" min="8" max="96"></label>
+      <label>Yazı rengi <input type="color" name="color"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Renkler</legend>
+      <label>Sayfa arkaplanı (kapalıysa şeffaf) <input type="checkbox" name="bgOn"></label>
+      <label>Arkaplan rengi <input type="color" name="bg"></label>
+      <label>Mesaj kutusu rengi <input type="color" name="box"></label>
+      <label>Kutu opaklığı <input type="range" name="boxA" min="0" max="100"></label>
+      <label>Köşe yuvarlaklığı <input type="range" name="radius" min="0" max="40"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Mesajlar</legend>
+      <label>Platform ikonu <input type="checkbox" name="icons"></label>
+      <label>Rozetler (yayıncı, mod, VIP, abone) <input type="checkbox" name="badges"></label>
+      <label>7TV ve BTTV emote'ları <input type="checkbox" name="emotes"></label>
+      <label>Kaybolma süresi (sn, 0 = kaybolmaz) <input type="number" name="fade" min="0" max="600"></label>
+      <label>Ekranda en fazla mesaj <input type="number" name="max" min="1" max="200"></label>
+      <label>Chat genişliği (px, 0 = kaynağın tamamı) <input type="number" name="width" min="0" max="3840"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Animasyon</legend>
+      <label>Giriş animasyonu
+        <select name="enter">
+          <option value="none">Yok</option>
+          <option value="fade">Belirerek</option>
+          <option value="up">Aşağıdan kayarak</option>
+          <option value="left">Soldan kayarak</option>
+          <option value="right">Sağdan kayarak</option>
+          <option value="pop">Büyüyerek</option>
+        </select>
+      </label>
+      <label>Çıkış animasyonu
+        <select name="exit">
+          <option value="none">Yok</option>
+          <option value="fade">Solarak</option>
+          <option value="left">Sola kayarak</option>
+          <option value="right">Sağa kayarak</option>
+          <option value="pop">Küçülerek</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <button type="button" id="reset" class="danger">Tüm ayarları sıfırla</button>
+  </form>
+
+  <div class="side">
+    <div class="preview"><iframe id="frame" title="Önizleme"></iframe></div>
+    <div class="link">
+      <input type="text" id="link" readonly aria-label="OBS linki">
+      <button type="button" id="copy">OBS linkini kopyala</button>
+    </div>
+    <p class="hint"><b>OBS:</b> Kaynaklar → + → Tarayıcı (Browser) → URL alanına linki yapıştır, genişlik ve yüksekliği gir.</p>
+    <p class="hint"><b>Streamlabs Desktop:</b> Kaynaklar (Sources) → + → Tarayıcı Kaynağı (Browser Source) → Kaynak Ekle (Add Source) → URL alanına linki yapıştır, genişlik ve yüksekliği gir → Bitti (Done).</p>
+    <p class="hint">Ayar değiştirince link de değişir; kaynaktaki URL'yi yenisiyle değiştir.</p>
+  </div>
+</main>
+
+<script type="module">
+import { DEFAULTS, FONTS, clean, encode, decode, kickRoomId } from './lib.js';
+
+const form = document.forms[0];
+const f = form.elements;
+const $ = (id) => document.getElementById(id);
+
+// One tab per fieldset, named by its legend; hidden fields still count as form values.
+const panels = [...form.querySelectorAll('fieldset')];
+const tabs = panels.map((panel, i) => {
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.textContent = panel.querySelector('legend').textContent;
+  tab.setAttribute('role', 'tab');
+  panel.setAttribute('aria-label', tab.textContent);
+  tab.addEventListener('click', () => panels.forEach((p, j) => {
+    p.hidden = j !== i;
+    tabs[j].setAttribute('aria-selected', j === i);
+  }));
+  return tab;
+});
+$('tabs').append(...tabs);
+tabs[0].click();
+
+for (const name of FONTS) f.font.add(new Option(name));
+function fillForm(settings) {
+  for (const [k, v] of Object.entries(settings)) {
+    if (f[k].type === 'checkbox') f[k].checked = !!v;
+    else f[k].value = v;
+  }
+}
+fillForm(decode(localStorage.getItem('multichat') || ''));
+
+// Reset asks for a second click instead of opening a dialog.
+let armed = 0;
+$('reset').addEventListener('click', () => {
+  const idle = 'Tüm ayarları sıfırla';
+  if (!armed) {
+    $('reset').textContent = 'Emin misin? Tekrar tıkla';
+    armed = setTimeout(() => { armed = 0; $('reset').textContent = idle; }, 3000);
+    return;
+  }
+  clearTimeout(armed);
+  armed = 0;
+  $('reset').textContent = idle;
+  fillForm(DEFAULTS);
+  $('kickStatus').textContent = '';
+  $('kickHelp').hidden = true;
+  update();
+});
+
+function update() {
+  f.kid.value = kickRoomId(f.kid.value) || f.kid.value;
+  if (clean('kid', f.kid.value)) $('kickHelp').hidden = true;
+  const raw = {};
+  for (const k in DEFAULTS) raw[k] = f[k].type === 'checkbox' ? +f[k].checked : f[k].value;
+  const q = encode(raw);
+  localStorage.setItem('multichat', q);
+  $('link').value = new URL(`overlay.html#${q}`, location.href).href;
+  // replace() keeps the preview out of the back-button history; a hash-only change does not reload it.
+  $('frame').contentWindow.location.replace(new URL(`overlay.html#${q && q + '&'}demo`, location.href));
+}
+
+// Channel names apply on blur so the preview does not reconnect on every keystroke.
+form.addEventListener('input', (e) => { if (e.target.name !== 'tw' && e.target.name !== 'kick') update(); });
+form.addEventListener('change', update);
+
+f.kick.addEventListener('change', async () => {
+  const slug = clean('kick', f.kick.value);
+  const url = `https://kick.com/api/v2/channels/${slug}`;
+  f.kick.value = slug;
+  f.kid.value = '';
+  $('kickHelp').hidden = true;
+  $('kickStatus').textContent = slug ? 'Chat numarası aranıyor…' : '';
+  if (!slug) return;
+  let id = '';
+  try { id = kickRoomId(await (await fetch(url)).text()); } catch {}
+  if (clean('kick', f.kick.value) !== slug) return;
+  f.kid.value = id;
+  $('kickStatus').textContent = id ? 'Chat numarası bulundu.' : '';
+  $('kickHelp').hidden = !!id;
+  $('kickLink').href = url;
+  update();
+});
+
+$('link').addEventListener('focus', (e) => e.target.select());
+$('copy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('link').value);
+  $('copy').textContent = 'Kopyalandı';
+  setTimeout(() => { $('copy').textContent = 'OBS linkini kopyala'; }, 1500);
+});
+
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Multichat Overlay</title>
+<link id="font" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, transparent); }
+  #chat {
+    position: absolute; inset: 0; max-width: var(--width); overflow: hidden; box-sizing: border-box; padding: .5em;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: .3em;
+    font-family: var(--font), system-ui, sans-serif; font-size: var(--size); line-height: 1.4; color: var(--color);
+  }
+  .msg {
+    flex-shrink: 0; max-width: 100%; box-sizing: border-box; padding: .25em .6em;
+    background: var(--box); border-radius: var(--radius); overflow-wrap: anywhere;
+    animation: var(--enter) .25s ease-out;
+  }
+  .msg.out { animation: var(--exit) .3s ease-in forwards; }
+  @keyframes in-fade { from { opacity: 0; } }
+  @keyframes in-up { from { opacity: 0; transform: translateY(1em); } }
+  @keyframes in-left { from { opacity: 0; transform: translateX(-2em); } }
+  @keyframes in-right { from { opacity: 0; transform: translateX(2em); } }
+  @keyframes in-pop { from { opacity: 0; transform: scale(.6); } }
+  @keyframes out-fade { to { opacity: 0; } }
+  @keyframes out-left { to { opacity: 0; transform: translateX(-2em); } }
+  @keyframes out-right { to { opacity: 0; transform: translateX(2em); } }
+  @keyframes out-pop { to { opacity: 0; transform: scale(.6); } }
+  .name { font-weight: 700; }
+  .plat, .badge { margin-right: .3em; }
+  .plat svg, .badge svg, img.badge { width: 1em; height: 1em; vertical-align: -.15em; }
+  .emote { height: 1.5em; margin: -.25em 0; vertical-align: middle; }
+  .no-icons .plat, .no-badges .badge { display: none; }
+  #status { position: fixed; top: 4px; left: 6px; padding: 2px 6px; border-radius: 4px; background: #000a; color: #fff; font: 12px system-ui, sans-serif; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="chat"></div>
+<div id="status"></div>
+<script type="module">
+import { decode, twitchEvent, kickEvent, kickUrl, badgeMap, emoteMap, applyEmotes } from './lib.js';
+
+// On GitHub Pages kick.json is read straight from the repo, so a key update needs no new Pages build.
+const pages = location.hostname.match(/^([\w-]+)\.github\.io$/);
+const KICK_FILE = pages ? `https://raw.githubusercontent.com/${pages[1]}/${location.pathname.split('/')[1]}/main/kick.json` : 'kick.json';
+
+const PLATFORM = {
+  twitch: { color: '#a970ff', icon: '<svg viewBox="0 0 24 24" fill="#a970ff"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>' },
+  kick: { color: '#53fc18', icon: '<svg viewBox="0 0 24 24" fill="#53fc18"><path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z"/></svg>' },
+};
+const badge = (bg, d) => `<svg viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="${bg}"/><path fill="#fff" d="${d}"/></svg>`;
+const BADGE = {
+  broadcaster: badge('#e91916', 'M3 5h7v6H3zM11 7l3-2v6l-3-2z'),
+  mod: badge('#00ad03', 'M11 3h2v2L7.5 10.5l1 1-1 1L6 11l-1.5 2L3 11.5l2-2L3.5 8l1-1 1 1z'),
+  vip: badge('#e005b9', 'M8 13 3 7l2-3h6l2 3z'),
+  sub: badge('#8205b4', 'M8 2.5l1.6 3.5 3.9 0.4-2.9 2.6 0.8 3.8L8 10.9l-3.4 1.9 0.8-3.8-2.9-2.6 3.9-0.4z'),
+};
+const DEMO = [
+  { platform: 'twitch', user: 'demo', name: 'yayinci', color: '#ff7f50', badges: [{ id: 'broadcaster/1', kind: 'broadcaster' }], parts: [{ text: 'Selam, hoş geldiniz! ' }, { emote: 'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0', name: 'Kappa' }] },
+  { platform: 'kick', user: 'demo', name: 'mehmet', color: '', badges: [{ kind: 'mod' }], parts: [{ text: 'Kick tarafı da burada' }] },
+  { platform: 'twitch', user: 'demo', name: 'ayse', color: '', badges: [{ id: 'vip/1', kind: 'vip' }, { id: 'subscriber/0', kind: 'sub' }], parts: [{ text: 'gg wp' }] },
+  { platform: 'kick', user: 'demo', name: 'uzun_mesajci', color: '#f5c542', badges: [{ kind: 'sub' }], parts: [{ text: 'Bu da uzun bir mesajın kutuya nasıl sığdığını ve alt satıra nasıl geçtiğini görmek için yazılmış örnek bir mesaj.' }] },
+];
+
+const chat = document.getElementById('chat');
+const statusEl = document.getElementById('status');
+const demo = new URLSearchParams(location.hash.slice(1)).has('demo');
+let cfg = decode(location.hash);
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// Chat text is untrusted: it only ever goes in through textContent and append.
+function add(m) {
+  const row = el('div', 'msg');
+  row.dataset.id = m.id ?? '';
+  row.dataset.user = `${m.platform}:${m.user}`;
+  row.appendChild(el('span', 'plat')).innerHTML = PLATFORM[m.platform].icon;
+  for (const b of m.badges) {
+    const url = m.platform === 'twitch' && twitchBadges.get(b.id);
+    if (url) row.appendChild(el('img', 'badge')).src = url;
+    else if (b.kind) {
+      const span = row.appendChild(el('span', 'badge'));
+      span.innerHTML = BADGE[b.kind];
+      if (m.platform === 'twitch') span.dataset.badge = b.id;
+    }
+  }
+  const name = el('span', 'name', m.name);
+  name.style.color = PLATFORM[m.platform].color;
+  if (m.color) name.style.color = m.color;
+  row.append(name, ': ');
+  for (const p of cfg.emotes ? applyEmotes(m.parts, emotes[m.platform]) : m.parts) {
+    if (!p.emote) { row.append(p.text); continue; }
+    const img = el('img', 'emote');
+    img.src = p.emote;
+    img.alt = p.name;
+    row.append(img);
+  }
+  chat.append(row);
+  const shown = chat.querySelectorAll('.msg:not(.out)');
+  for (let i = 0; i < shown.length - cfg.max; i++) leave(shown[i]);
+  if (cfg.fade) setTimeout(() => leave(row), cfg.fade * 1000);
+}
+
+// Plays the exit animation, then drops the row; moderation removals skip this and vanish at once.
+function leave(row) {
+  row.classList.add('out');
+  setTimeout(() => row.remove(), cfg.exit === 'none' ? 0 : 300);
+}
+
+function remove(platform, ev) {
+  for (const row of [...chat.children]) {
+    const hit = ev.type === 'clear' ? row.dataset.user.startsWith(`${platform}:`)
+      : ev.type === 'ban' ? row.dataset.user === `${platform}:${ev.user}`
+      : row.dataset.id !== '' && row.dataset.id === ev.id;
+    if (hit) row.remove();
+  }
+}
+
+const state = {};
+function status(platform, text) {
+  if (!demo) return;
+  state[platform] = text;
+  statusEl.textContent = Object.entries(state).map(([p, t]) => `${p}: ${t}`).join(' · ');
+}
+
+// Reconnect waits 3s, doubling up to 60s; a connection that gets through resets it.
+const delay = { twitch: 3000, kick: 3000 };
+function retry(platform, connect) {
+  status(platform, `koptu, ${delay[platform] / 1000} sn sonra yeniden denenecek`);
+  setTimeout(connect, delay[platform]);
+  delay[platform] = Math.min(delay[platform] * 2, 60000);
+}
+
+function dispatch(platform, ev) {
+  if (ev.type === 'msg') add(ev.msg);
+  else if (ev.type === 'ready') { delay[platform] = 3000; status(platform, 'bağlı'); }
+  else if (ev.type === 'room') loadEmotes('twitch', ev.id);
+  else remove(platform, ev);
+}
+
+// Real Twitch badge images come from a community API; the built-in icons cover it when it is down.
+// Third-party lists fail now and then; three tries, and a plain "not found" is final.
+async function json(url) {
+  for (let i = 1; i <= 3; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await r.json();
+      if (r.status < 500 && r.status !== 429) return null;
+    } catch {}
+    await new Promise((done) => setTimeout(done, 2000 * i));
+  }
+  return null;
+}
+
+let twitchBadges = new Map();
+async function loadTwitchBadges() {
+  const base = 'https://api.ivr.fi/v2/twitch/badges';
+  twitchBadges = badgeMap(await Promise.all([json(`${base}/global`), json(`${base}/channel?login=${cfg.tw}`)]));
+  // Rows drawn before the list arrived swap their built-in icon for the real image.
+  for (const span of chat.querySelectorAll('span[data-badge]')) {
+    const url = twitchBadges.get(span.dataset.badge);
+    if (url) span.replaceWith(Object.assign(el('img', 'badge'), { src: url }));
+  }
+}
+
+// 7TV (Twitch and Kick) and BTTV (Twitch only) emotes, loaded once per platform when the setting is on.
+const emotes = { twitch: new Map(), kick: new Map() };
+const emotesAsked = new Set();
+async function loadEmotes(platform, userId) {
+  if (!cfg.emotes || !userId || emotesAsked.has(platform)) return;
+  emotesAsked.add(platform);
+  const tw = platform === 'twitch';
+  const [bttvGlobal, bttvUser, tvGlobal, tvUser] = await Promise.all([
+    tw && json('https://api.betterttv.net/3/cached/emotes/global'),
+    tw && json(`https://api.betterttv.net/3/cached/users/twitch/${userId}`),
+    json('https://7tv.io/v3/emote-sets/global'),
+    json(`https://7tv.io/v3/users/${platform}/${userId}`),
+  ]);
+  emotes[platform] = emoteMap([bttvGlobal, bttvUser?.channelEmotes, bttvUser?.sharedEmotes, tvGlobal?.emotes, tvUser?.emote_set?.emotes]);
+  status(`${platform} emote`, emotes[platform].size);
+}
+
+function twitch() {
+  status('twitch', 'bağlanıyor');
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send(`NICK justinfan${10000 + Math.floor(Math.random() * 80000)}`);
+    ws.send(`JOIN #${cfg.tw}`);
+  };
+  ws.onmessage = (e) => {
+    for (const line of e.data.split('\r\n')) {
+      const ev = line && twitchEvent(line);
+      if (!ev) continue;
+      if (ev.type === 'ping') ws.send('PONG :tmi.twitch.tv');
+      else dispatch('twitch', ev);
+    }
+  };
+  ws.onclose = () => retry('twitch', twitch);
+}
+
+async function kick() {
+  status('kick', 'bağlanıyor');
+  // Read on every attempt, so a rotated key is picked up by the next retry.
+  const config = await fetch(KICK_FILE, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+  const ws = new WebSocket(kickUrl(config));
+  const ping = setInterval(() => ws.readyState === 1 && ws.send('{"event":"pusher:ping","data":{}}'), 60000);
+  ws.onmessage = (e) => {
+    const ev = kickEvent(e.data);
+    if (!ev) return;
+    if (ev.type === 'open') ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { auth: '', channel: `chatrooms.${cfg.kid}.v2` } }));
+    else if (ev.type === 'ping') ws.send('{"event":"pusher:pong","data":{}}');
+    else dispatch('kick', ev);
+  };
+  ws.onclose = () => { clearInterval(ping); retry('kick', kick); };
+}
+
+function apply() {
+  const css = document.documentElement.style;
+  css.setProperty('--font', cfg.font === 'system-ui' ? 'system-ui' : `"${cfg.font}"`);
+  css.setProperty('--size', `${cfg.size}px`);
+  css.setProperty('--color', cfg.color);
+  css.setProperty('--bg', cfg.bgOn ? cfg.bg : 'transparent');
+  css.setProperty('--box', cfg.box + Math.round(cfg.boxA * 2.55).toString(16).padStart(2, '0'));
+  css.setProperty('--radius', `${cfg.radius}px`);
+  css.setProperty('--width', cfg.width ? `${cfg.width}px` : 'none');
+  css.setProperty('--enter', `in-${cfg.enter}`);
+  css.setProperty('--exit', `out-${cfg.exit}`);
+  document.body.classList.toggle('no-icons', !cfg.icons);
+  document.body.classList.toggle('no-badges', !cfg.badges);
+  const font = document.getElementById('font');
+  if (cfg.font === 'system-ui') font.removeAttribute('href');
+  else font.href = `https://fonts.googleapis.com/css2?family=${cfg.font.replace(/ /g, '+')}:wght@400;700&display=swap`;
+  // With one platform set up, the samples show only that platform.
+  const on = { twitch: !!cfg.tw, kick: !!cfg.kid };
+  if (demo && !chat.children.length) DEMO.filter((m) => on.twitch === on.kick || on[m.platform]).forEach(add);
+}
+
+// The settings page updates the preview by changing only the hash.
+addEventListener('hashchange', () => {
+  const next = decode(location.hash);
+  if (['tw', 'kick', 'kid', 'emotes'].some((k) => next[k] !== cfg[k])) return location.reload();
+  cfg = next;
+  apply();
+});
+
+apply();
+if (cfg.tw) { loadTwitchBadges(); twitch(); }
+if (cfg.kid) kick();
+// 7TV keys Kick emote sets by the Kick user id, which only the channel lookup gives.
+if (cfg.kid && cfg.kick && cfg.emotes) json(`https://kick.com/api/v2/channels/${cfg.kick}`).then((c) => loadEmotes('kick', c?.user_id));
+</script>
+</body>
+</html>
