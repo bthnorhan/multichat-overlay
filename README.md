@@ -19,8 +19,8 @@ Bütün ayarlar linkin içinde durur. Bir ayarı değiştirince link de değişi
 | Sekme | Ayarlar |
 | --- | --- |
 | Kanallar | Twitch kanalı, Kick kanalı (chat numarası kendiliğinden bulunur) |
-| Yazı | Font, boyut, renk |
-| Renkler | Sayfa arkaplanı (varsayılan şeffaf), mesaj kutusu rengi ve opaklığı, köşe yuvarlaklığı |
+| Genel | Font (listeden ya da adını yazarak herhangi bir Google Fonts fontu), boyut, yazı rengi, sayfa arkaplanı (varsayılan şeffaf) |
+| Kutu | Baloncuk tipi (kutu, tam genişlik, konuşma balonu, isim üstte, yan çizgi, kutusuz), kutu rengi ve opaklığı, köşe yuvarlaklığı, kenarlık kalınlığı ve rengi, iç boşluk, mesajlar arası boşluk |
 | Mesajlar | Platform ikonu, rozetler, 7TV ve BTTV emote'ları (varsayılan kapalı), kaybolma süresi, en fazla mesaj, chat genişliği |
 | Animasyon | Giriş ve çıkış animasyonu |
 
@@ -35,6 +35,7 @@ Her şey tarayıcıda çalışır ve chat yalnızca okunur; giriş, token ya da 
 | Twitch chat | Twitch'in IRC WebSocket'i, anonim bağlantı |
 | Kick chat | Kick'in kendi sitesinin kullandığı Pusher bağlantısı (resmi bir API değil) |
 | Twitch rozet görselleri | `api.ivr.fi` |
+| Kick abone rozetleri | Kick'in kanal bilgisi (`kick.com/api/v2/channels/<kanal>`) |
 | 7TV ve BTTV emote'ları | `7tv.io`, `api.betterttv.net` |
 | Fontlar | Google Fonts |
 

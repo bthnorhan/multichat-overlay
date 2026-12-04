@@ -1,6 +1,6 @@
 // Self-check for lib.js: node test.mjs
 import assert from 'node:assert/strict';
-import { DEFAULTS, clean, encode, decode, kickRoomId, twitchEvent, kickEvent, badgeMap, emoteMap, applyEmotes, kickConfig, kickUrl, KICK_DEFAULT } from './lib.js';
+import { DEFAULTS, clean, encode, decode, kickRoomId, twitchEvent, kickEvent, badgeMap, emoteMap, applyEmotes, kickConfig, kickUrl, KICK_DEFAULT, kickSubBadges, kickSubBadge } from './lib.js';
 
 // kick key: taken from Kick's answer, and a broken kick.json falls back to the built-in key
 const answer = { data: { connections: [{ provider: 'centrifugo', credentials: { url: 'wss://x' } }, { provider: 'pusher', credentials: { app_key: 'abcdef0123456789abcd', cluster: 'eu' } }] } };
@@ -9,6 +9,24 @@ assert.equal(kickConfig({ data: { connections: [{ provider: 'pusher', credential
 assert.equal(kickConfig({ message: 'error' }), null);
 assert.equal(kickUrl({ key: 'abcdef0123456789abcd', cluster: 'eu', checked: '2026-12-05' }), 'wss://ws-eu.pusher.com/app/abcdef0123456789abcd?protocol=7&client=js&version=8.4.0&flash=false');
 for (const bad of [null, {}, { key: 'evil.example/x', cluster: 'us2' }]) assert.equal(kickUrl(bad), kickUrl(KICK_DEFAULT));
+
+// kick subscriber badges: highest tier reached, bad entries dropped, months carried on the message badge
+const tiers = kickSubBadges({ subscriber_badges: [
+  { months: 6, badge_image: { src: 'https://files.kick.com/b/6' } },
+  { months: 1, badge_image: { src: 'https://files.kick.com/b/1' } },
+  { months: 3, badge_image: { src: 'javascript:alert(1)' } },
+  { badge_image: {} },
+] });
+assert.deepEqual(tiers.map((t) => t.months), [1, 6]);
+assert.equal(kickSubBadge(tiers, 0), undefined);
+assert.equal(kickSubBadge(tiers, 5), 'https://files.kick.com/b/1');
+assert.equal(kickSubBadge(tiers, 16), 'https://files.kick.com/b/6');
+assert.deepEqual(kickSubBadges({ message: 'not found' }), []);
+assert.deepEqual(kickEvent(JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', data: JSON.stringify({
+  id: 'm2', content: 'hi', sender: { id: 1, username: 'a', identity: { color: '', badges: [{ type: 'subscriber', count: 16 }, { type: 'founder' }, { type: 'vip' }] } },
+}) })).msg.badges, [{ kind: 'sub', months: 16 }, { kind: 'vip' }]);
+assert.equal(clean('bubble', 'tail'), 'tail');
+assert.equal(clean('bubble', 'nope'), 'box');
 
 // third-party emotes: 7TV wins over BTTV when listed later, bad ids are dropped, only whole words match
 const emotes = emoteMap([
@@ -46,6 +64,10 @@ assert.equal(clean('enter', 'spin;x'), 'up');
 assert.equal(clean('exit', 'pop'), 'pop');
 assert.equal(clean('width', '400'), 400);
 assert.equal(clean('width', '-5'), 0);
+assert.equal(clean('gfont', ' Bungee Shade '), 'Bungee Shade');
+assert.equal(clean('gfont', 'x";}body{display:none'), '');
+assert.equal(clean('bc', '#ABCDEF'), '#abcdef');
+assert.equal(clean('bw', '99'), 10);
 assert.equal(clean('size', '9999'), 96);
 assert.equal(clean('size', ''), 18);
 assert.equal(clean('kid', '12abc'), '');

@@ -8,12 +8,12 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, transparent); }
   #chat {
     position: absolute; inset: 0; max-width: var(--width); overflow: hidden; box-sizing: border-box; padding: .5em;
-    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: .3em;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--gap) * .06em);
     font-family: var(--font), system-ui, sans-serif; font-size: var(--size); line-height: 1.4; color: var(--color);
   }
   .msg {
-    flex-shrink: 0; max-width: 100%; box-sizing: border-box; padding: .25em .6em;
-    background: var(--box); border-radius: var(--radius); overflow-wrap: anywhere;
+    flex-shrink: 0; max-width: 100%; box-sizing: border-box; padding: calc(var(--pad) * .05em) calc(var(--pad) * .12em);
+    background: var(--box); border: var(--bw) solid var(--bc); border-radius: var(--radius); overflow-wrap: anywhere;
     animation: var(--enter) .25s ease-out;
   }
   .msg.out { animation: var(--exit) .3s ease-in forwards; }
@@ -31,6 +31,13 @@
   .plat svg, .badge svg, img.badge { width: 1em; height: 1em; vertical-align: -.15em; }
   .emote { height: 1.5em; margin: -.25em 0; vertical-align: middle; }
   .no-icons .plat, .no-badges .badge { display: none; }
+  /* Bubble types; "box" is the plain rule set above. */
+  [data-bubble=wide] #chat { align-items: stretch; }
+  [data-bubble=tail] .msg { border-bottom-left-radius: 0; }
+  [data-bubble=stack] .head { display: block; font-size: .85em; }
+  [data-bubble=stack] .sep { display: none; }
+  [data-bubble=line] .msg { border-left: .25em solid var(--accent); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  [data-bubble=plain] .msg { padding-left: 0; padding-right: 0; border: 0; background: none; text-shadow: 0 0 .15em #000, 0 .06em .12em #000; }
   #status { position: fixed; top: 4px; left: 6px; padding: 2px 6px; border-radius: 4px; background: #000a; color: #fff; font: 12px system-ui, sans-serif; }
   #status:empty { display: none; }
 </style>
@@ -39,7 +46,7 @@
 <div id="chat"></div>
 <div id="status"></div>
 <script type="module">
-import { decode, twitchEvent, kickEvent, kickUrl, badgeMap, emoteMap, applyEmotes } from './lib.js';
+import { decode, twitchEvent, kickEvent, kickUrl, kickSubBadges, kickSubBadge, badgeMap, emoteMap, applyEmotes } from './lib.js';
 
 // On GitHub Pages kick.json is read straight from the repo, so a key update needs no new Pages build.
 const pages = location.hostname.match(/^([\w-]+)\.github\.io$/);
@@ -80,26 +87,30 @@ function add(m) {
   const row = el('div', 'msg');
   row.dataset.id = m.id ?? '';
   row.dataset.user = `${m.platform}:${m.user}`;
-  row.appendChild(el('span', 'plat')).innerHTML = PLATFORM[m.platform].icon;
+  // head (icon, badges, name), separator and body are separate spans so bubble types can lay them out.
+  const head = row.appendChild(el('span', 'head'));
+  head.appendChild(el('span', 'plat')).innerHTML = PLATFORM[m.platform].icon;
   for (const b of m.badges) {
-    const url = m.platform === 'twitch' && twitchBadges.get(b.id);
-    if (url) row.appendChild(el('img', 'badge')).src = url;
+    const url = m.platform === 'twitch' ? twitchBadges.get(b.id) : b.months != null && kickSubBadge(kickBadges, b.months);
+    if (url) head.appendChild(el('img', 'badge')).src = url;
     else if (b.kind) {
-      const span = row.appendChild(el('span', 'badge'));
+      const span = head.appendChild(el('span', 'badge'));
       span.innerHTML = BADGE[b.kind];
       if (m.platform === 'twitch') span.dataset.badge = b.id;
     }
   }
-  const name = el('span', 'name', m.name);
+  const name = head.appendChild(el('span', 'name', m.name));
   name.style.color = PLATFORM[m.platform].color;
   if (m.color) name.style.color = m.color;
-  row.append(name, ': ');
+  row.style.setProperty('--accent', name.style.color);
+  row.append(el('span', 'sep', ': '));
+  const body = row.appendChild(el('span', 'body'));
   for (const p of cfg.emotes ? applyEmotes(m.parts, emotes[m.platform]) : m.parts) {
-    if (!p.emote) { row.append(p.text); continue; }
+    if (!p.emote) { body.append(p.text); continue; }
     const img = el('img', 'emote');
     img.src = p.emote;
     img.alt = p.name;
-    row.append(img);
+    body.append(img);
   }
   chat.append(row);
   const shown = chat.querySelectorAll('.msg:not(.out)');
@@ -158,6 +169,7 @@ async function json(url) {
   return null;
 }
 
+let kickBadges = [];
 let twitchBadges = new Map();
 async function loadTwitchBadges() {
   const base = 'https://api.ivr.fi/v2/twitch/badges';
@@ -223,7 +235,12 @@ async function kick() {
 
 function apply() {
   const css = document.documentElement.style;
-  css.setProperty('--font', cfg.font === 'system-ui' ? 'system-ui' : `"${cfg.font}"`);
+  const family = cfg.gfont || cfg.font;
+  css.setProperty('--font', family === 'system-ui' ? 'system-ui' : `"${family}"`);
+  css.setProperty('--bw', `${cfg.bw}px`);
+  css.setProperty('--bc', cfg.bc);
+  css.setProperty('--pad', cfg.pad);
+  css.setProperty('--gap', cfg.gap);
   css.setProperty('--size', `${cfg.size}px`);
   css.setProperty('--color', cfg.color);
   css.setProperty('--bg', cfg.bgOn ? cfg.bg : 'transparent');
@@ -234,9 +251,11 @@ function apply() {
   css.setProperty('--exit', `out-${cfg.exit}`);
   document.body.classList.toggle('no-icons', !cfg.icons);
   document.body.classList.toggle('no-badges', !cfg.badges);
+  document.body.dataset.bubble = cfg.bubble;
   const font = document.getElementById('font');
-  if (cfg.font === 'system-ui') font.removeAttribute('href');
-  else font.href = `https://fonts.googleapis.com/css2?family=${cfg.font.replace(/ /g, '+')}:wght@400;700&display=swap`;
+  // The older css endpoint skips weights a font lacks; css2 rejects the whole request instead.
+  if (family === 'system-ui') font.removeAttribute('href');
+  else font.href = `https://fonts.googleapis.com/css?family=${family.replace(/ /g, '+')}:400,700&display=swap`;
   // With one platform set up, the samples show only that platform.
   const on = { twitch: !!cfg.tw, kick: !!cfg.kid };
   if (demo && !chat.children.length) DEMO.filter((m) => on.twitch === on.kick || on[m.platform]).forEach(add);
@@ -254,7 +273,12 @@ apply();
 if (cfg.tw) { loadTwitchBadges(); twitch(); }
 if (cfg.kid) kick();
 // 7TV keys Kick emote sets by the Kick user id, which only the channel lookup gives.
-if (cfg.kid && cfg.kick && cfg.emotes) json(`https://kick.com/api/v2/channels/${cfg.kick}`).then((c) => loadEmotes('kick', c?.user_id));
+if (cfg.kid && cfg.kick) {
+  json(`https://kick.com/api/v2/channels/${cfg.kick}`).then((channel) => {
+    kickBadges = kickSubBadges(channel);
+    loadEmotes('kick', channel?.user_id);
+  });
+}
 </script>
 </body>
 </html>

@@ -1,12 +1,18 @@
 // Pure logic shared by index.html, overlay.html and test.mjs.
 
-export const FONTS = ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Poppins', 'Montserrat', 'Nunito', 'Rubik', 'Oswald', 'Ubuntu', 'Fredoka', 'Comic Neue', 'system-ui'];
+// Curated Google Fonts that cover Turkish letters; any other font name goes in the `gfont` setting.
+export const FONTS = [
+  'Inter', 'Roboto', 'Open Sans', 'Lato', 'Poppins', 'Montserrat', 'Nunito', 'Rubik', 'Ubuntu', 'Quicksand', 'Outfit', 'Lexend', 'Kanit', 'Exo 2',
+  'Fredoka', 'Baloo 2', 'Comic Neue', 'Oswald', 'Bebas Neue', 'Anton', 'Russo One', 'Rajdhani', 'Chakra Petch', 'Righteous', 'Bangers',
+  'Press Start 2P', 'Pixelify Sans', 'VT323', 'Silkscreen', 'Roboto Mono', 'JetBrains Mono', 'system-ui',
+];
 
 export const DEFAULTS = {
   tw: '', kick: '', kid: '',
-  font: 'Inter', size: 18, color: '#ffffff',
+  font: 'Inter', gfont: '', size: 18, color: '#ffffff',
   bgOn: 0, bg: '#101014',
   box: '#000000', boxA: 60, radius: 8,
+  bubble: 'box', bw: 0, bc: '#ffffff', pad: 5, gap: 5,
   icons: 1, badges: 1,
   fade: 0, max: 30,
   enter: 'up', exit: 'fade',
@@ -14,9 +20,9 @@ export const DEFAULTS = {
   emotes: 0,
 };
 
-const CHOICES = { font: FONTS, enter: ['none', 'fade', 'up', 'left', 'right', 'pop'], exit: ['none', 'fade', 'left', 'right', 'pop'] };
+const CHOICES = { font: FONTS, bubble: ['box', 'wide', 'tail', 'stack', 'line', 'plain'], enter: ['none', 'fade', 'up', 'left', 'right', 'pop'], exit: ['none', 'fade', 'left', 'right', 'pop'] };
 
-const LIMITS = { size: [8, 96], boxA: [0, 100], radius: [0, 40], fade: [0, 600], max: [1, 200], width: [0, 3840], bgOn: [0, 1], icons: [0, 1], badges: [0, 1], emotes: [0, 1] };
+const LIMITS = { size: [8, 96], boxA: [0, 100], radius: [0, 40], bw: [0, 10], pad: [0, 20], gap: [0, 20], fade: [0, 600], max: [1, 200], width: [0, 3840], bgOn: [0, 1], icons: [0, 1], badges: [0, 1], emotes: [0, 1] };
 
 // Every setting comes from a URL, so each one is validated here.
 export function clean(key, value) {
@@ -28,6 +34,7 @@ export function clean(key, value) {
   }
   if (key in CHOICES) return CHOICES[key].includes(v) ? v : DEFAULTS[key];
   if (key === 'kid') return /^\d+$/.test(v) ? v : '';
+  if (key === 'gfont') return /^[A-Za-z0-9 ]{1,40}$/.test(v) ? v : '';
   if (key === 'tw' || key === 'kick') return v.toLowerCase().split('/').pop().replace(/[^a-z0-9_-]/g, '');
   return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : DEFAULTS[key];
 }
@@ -177,6 +184,28 @@ export function twitchEvent(line) {
   };
 }
 
+// Kick identity badges -> the kinds the overlay draws; a subscriber keeps its month count for the channel's own badge.
+function kickBadgeList(badges) {
+  const out = new Map();
+  for (const b of badges) {
+    const kind = KINDS.get(b?.type);
+    if (!kind || out.has(kind)) continue;
+    out.set(kind, b.type === 'subscriber' ? { kind, months: Number(b.count) || 0 } : { kind });
+  }
+  return [...out.values()];
+}
+
+// Kick channel info -> the channel's subscriber badge images, sorted by months.
+export function kickSubBadges(channel) {
+  return (Array.isArray(channel?.subscriber_badges) ? channel.subscriber_badges : [])
+    .map((b) => ({ months: Number(b?.months), url: b?.badge_image?.src }))
+    .filter((b) => Number.isFinite(b.months) && typeof b.url === 'string' && b.url.startsWith('https://'))
+    .sort((a, b) => a.months - b.months);
+}
+
+// The image a subscriber of `months` months wears: the highest tier reached, if any.
+export const kickSubBadge = (list, months) => list.findLast((b) => b.months <= months)?.url;
+
 // One Pusher frame from Kick -> same event shape as twitchEvent, plus { type: 'open' }.
 export function kickEvent(frame) {
   let m, d;
@@ -217,7 +246,7 @@ export function kickEvent(frame) {
       user: String(sender.id ?? ''),
       name: String(sender.username ?? ''),
       color: String(sender.identity?.color ?? ''),
-      badges: [...new Set(badges.map((b) => KINDS.get(b?.type)).filter(Boolean))].map((kind) => ({ kind })),
+      badges: kickBadgeList(badges),
       parts,
     },
   };

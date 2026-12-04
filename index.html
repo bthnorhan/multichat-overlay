@@ -53,19 +53,35 @@
     </fieldset>
 
     <fieldset>
-      <legend>Yazı</legend>
+      <legend>Genel</legend>
       <label>Font <select name="font"></select></label>
+      <label>Başka font (adını yaz) <input type="text" name="gfont" placeholder="örn. Bungee" autocomplete="off"></label>
+      <p class="hint">Doluysa listedeki yerine bu kullanılır. <a href="https://fonts.google.com" target="_blank" rel="noopener">Google Fonts</a>'taki ya da yayın bilgisayarında kurulu herhangi bir fontun adı olabilir.</p>
       <label>Font boyutu (px) <input type="number" name="size" min="8" max="96"></label>
       <label>Yazı rengi <input type="color" name="color"></label>
+      <label>Sayfa arkaplanı (kapalıysa şeffaf) <input type="checkbox" name="bgOn"></label>
+      <label>Arkaplan rengi <input type="color" name="bg"></label>
     </fieldset>
 
     <fieldset>
-      <legend>Renkler</legend>
-      <label>Sayfa arkaplanı (kapalıysa şeffaf) <input type="checkbox" name="bgOn"></label>
-      <label>Arkaplan rengi <input type="color" name="bg"></label>
-      <label>Mesaj kutusu rengi <input type="color" name="box"></label>
+      <legend>Kutu</legend>
+      <label>Baloncuk tipi
+        <select name="bubble">
+          <option value="box">Kutu</option>
+          <option value="wide">Tam genişlik</option>
+          <option value="tail">Konuşma balonu</option>
+          <option value="stack">İsim üstte</option>
+          <option value="line">Yan çizgi</option>
+          <option value="plain">Kutusuz</option>
+        </select>
+      </label>
+      <label>Kutu rengi <input type="color" name="box"></label>
       <label>Kutu opaklığı <input type="range" name="boxA" min="0" max="100"></label>
       <label>Köşe yuvarlaklığı <input type="range" name="radius" min="0" max="40"></label>
+      <label>Kenarlık kalınlığı (0 = yok) <input type="range" name="bw" min="0" max="10"></label>
+      <label>Kenarlık rengi <input type="color" name="bc"></label>
+      <label>İç boşluk <input type="range" name="pad" min="0" max="20"></label>
+      <label>Mesajlar arası boşluk <input type="range" name="gap" min="0" max="20"></label>
     </fieldset>
 
     <fieldset>
