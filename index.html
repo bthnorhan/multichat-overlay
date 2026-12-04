@@ -59,6 +59,10 @@
       <p class="hint">Doluysa listedeki yerine bu kullanılır. <a href="https://fonts.google.com" target="_blank" rel="noopener">Google Fonts</a>'taki ya da yayın bilgisayarında kurulu herhangi bir fontun adı olabilir.</p>
       <label>Font boyutu (px) <input type="number" name="size" min="8" max="96"></label>
       <label>Yazı rengi <input type="color" name="color"></label>
+      <label>Tüm isimler tek renk <input type="checkbox" name="nameOn"></label>
+      <label>İsim rengi <input type="color" name="nameC"></label>
+      <label>Yazı dış çizgisi (0 = yok) <input type="range" name="ow" min="0" max="6"></label>
+      <label>Dış çizgi rengi <input type="color" name="oc"></label>
       <label>Sayfa arkaplanı (kapalıysa şeffaf) <input type="checkbox" name="bgOn"></label>
       <label>Arkaplan rengi <input type="color" name="bg"></label>
     </fieldset>
@@ -134,7 +138,7 @@
 
 <script type="module">
 // Bump v with every lib.js change, or a cached old copy breaks this page.
-import { DEFAULTS, FONTS, clean, encode, decode, kickRoomId } from './lib.js?v=2';
+import { DEFAULTS, FONTS, clean, encode, decode, kickRoomId } from './lib.js?v=3';
 
 const form = document.forms[0];
 const f = form.elements;

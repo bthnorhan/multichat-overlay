@@ -19,7 +19,7 @@ Bütün ayarlar linkin içinde durur. Bir ayarı değiştirince link de değişi
 | Sekme | Ayarlar |
 | --- | --- |
 | Kanallar | Twitch kanalı, Kick kanalı (chat numarası kendiliğinden bulunur) |
-| Genel | Font (listeden ya da adını yazarak herhangi bir Google Fonts fontu), boyut, yazı rengi, sayfa arkaplanı (varsayılan şeffaf) |
+| Genel | Font (listeden ya da adını yazarak herhangi bir Google Fonts fontu), boyut, yazı rengi, tüm isimlere tek renk, yazı dış çizgisi, sayfa arkaplanı (varsayılan şeffaf) |
 | Kutu | Baloncuk tipi (kutu, tam genişlik, konuşma balonu, isim üstte, yan çizgi, kutusuz), kutu rengi ve opaklığı, köşe yuvarlaklığı, kenarlık kalınlığı ve rengi, iç boşluk, mesajlar arası boşluk |
 | Mesajlar | Platform ikonu, rozetler, 7TV ve BTTV emote'ları (varsayılan kapalı), kaybolma süresi, en fazla mesaj, chat genişliği |
 | Animasyon | Giriş ve çıkış animasyonu |

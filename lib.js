@@ -10,6 +10,7 @@ export const FONTS = [
 export const DEFAULTS = {
   tw: '', kick: '', kid: '',
   font: 'Inter', gfont: '', size: 18, color: '#ffffff',
+  nameOn: 0, nameC: '#ffffff', ow: 0, oc: '#000000',
   bgOn: 0, bg: '#101014',
   box: '#000000', boxA: 60, radius: 8,
   bubble: 'box', bw: 0, bc: '#ffffff', pad: 5, gap: 5,
@@ -22,7 +23,7 @@ export const DEFAULTS = {
 
 const CHOICES = { font: FONTS, bubble: ['box', 'wide', 'tail', 'stack', 'line', 'plain'], enter: ['none', 'fade', 'up', 'left', 'right', 'pop'], exit: ['none', 'fade', 'left', 'right', 'pop'] };
 
-const LIMITS = { size: [8, 96], boxA: [0, 100], radius: [0, 40], bw: [0, 10], pad: [0, 20], gap: [0, 20], fade: [0, 600], max: [1, 200], width: [0, 3840], bgOn: [0, 1], icons: [0, 1], badges: [0, 1], emotes: [0, 1] };
+const LIMITS = { size: [8, 96], nameOn: [0, 1], ow: [0, 6], boxA: [0, 100], radius: [0, 40], bw: [0, 10], pad: [0, 20], gap: [0, 20], fade: [0, 600], max: [1, 200], width: [0, 3840], bgOn: [0, 1], icons: [0, 1], badges: [0, 1], emotes: [0, 1] };
 
 // Every setting comes from a URL, so each one is validated here.
 export function clean(key, value) {
@@ -53,6 +54,14 @@ export function decode(hash) {
   const s = {};
   for (const k in DEFAULTS) s[k] = p.has(k) ? clean(k, p.get(k)) : DEFAULTS[k];
   return s;
+}
+
+// Text outline as 16 shadows on a circle; old OBS browsers ignore paint-order, so no text-stroke.
+export function outline(width, color) {
+  return Array.from({ length: width ? 16 : 0 }, (_, i) => {
+    const a = (i * Math.PI) / 8;
+    return `${(Math.cos(a) * width).toFixed(2)}px ${(Math.sin(a) * width).toFixed(2)}px 0 ${color}`;
+  }).join(',');
 }
 
 // Accepts the bare number or the pasted body of kick.com/api/v2/channels/<slug>.

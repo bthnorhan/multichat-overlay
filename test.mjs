@@ -1,6 +1,6 @@
 // Self-check for lib.js: node test.mjs
 import assert from 'node:assert/strict';
-import { DEFAULTS, clean, encode, decode, kickRoomId, twitchEvent, kickEvent, badgeMap, emoteMap, applyEmotes, kickConfig, kickUrl, KICK_DEFAULT, kickSubBadges, kickSubBadge } from './lib.js';
+import { DEFAULTS, outline, clean, encode, decode, kickRoomId, twitchEvent, kickEvent, badgeMap, emoteMap, applyEmotes, kickConfig, kickUrl, KICK_DEFAULT, kickSubBadges, kickSubBadge } from './lib.js';
 
 // kick key: taken from Kick's answer, and a broken kick.json falls back to the built-in key
 const answer = { data: { connections: [{ provider: 'centrifugo', credentials: { url: 'wss://x' } }, { provider: 'pusher', credentials: { app_key: 'abcdef0123456789abcd', cluster: 'eu' } }] } };
@@ -58,6 +58,10 @@ assert.deepEqual(decode('#' + link), { ...DEFAULTS, tw: 'some_chan', font: 'Open
 assert.equal(encode(DEFAULTS), '');
 
 // hostile values fall back or get clamped
+assert.deepEqual(decode('#nameOn=1&nameC=%23FF0000&ow=99&oc=red'), { ...DEFAULTS, nameOn: 1, nameC: '#ff0000', ow: 6 });
+assert.equal(outline(0, '#000000'), '');
+assert.equal(outline(2, '#000000').split(',').length, 16);
+assert.ok(outline(2, '#000000').startsWith('2.00px 0.00px 0 #000000,'));
 assert.equal(clean('font', 'x;}body{display:none'), 'Inter');
 assert.equal(clean('color', 'red;background:url(x)'), '#ffffff');
 assert.equal(clean('enter', 'spin;x'), 'up');

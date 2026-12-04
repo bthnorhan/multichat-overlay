@@ -9,7 +9,7 @@
   #chat {
     position: absolute; inset: 0; max-width: var(--width); overflow: hidden; box-sizing: border-box; padding: .5em;
     display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: calc(var(--gap) * .06em);
-    font-family: var(--font), system-ui, sans-serif; font-size: var(--size); line-height: 1.4; color: var(--color);
+    font-family: var(--font), system-ui, sans-serif; font-size: var(--size); line-height: 1.4; color: var(--color); text-shadow: var(--outline, none);
   }
   .msg {
     flex-shrink: 0; max-width: 100%; box-sizing: border-box; padding: calc(var(--pad) * .05em) calc(var(--pad) * .12em);
@@ -27,6 +27,7 @@
   @keyframes out-right { to { opacity: 0; transform: translateX(2em); } }
   @keyframes out-pop { to { opacity: 0; transform: scale(.6); } }
   .name { font-weight: 700; }
+  .name-on .name { color: var(--name) !important; }
   .plat, .badge { margin-right: .3em; }
   .plat svg, .badge svg, img.badge { width: 1em; height: 1em; vertical-align: -.15em; }
   .emote { height: 1.5em; margin: -.25em 0; vertical-align: middle; }
@@ -37,7 +38,7 @@
   [data-bubble=stack] .head { display: block; font-size: .85em; }
   [data-bubble=stack] .sep { display: none; }
   [data-bubble=line] .msg { border-left: .25em solid var(--accent); border-top-left-radius: 0; border-bottom-left-radius: 0; }
-  [data-bubble=plain] .msg { padding-left: 0; padding-right: 0; border: 0; background: none; text-shadow: 0 0 .15em #000, 0 .06em .12em #000; }
+  [data-bubble=plain] .msg { padding-left: 0; padding-right: 0; border: 0; background: none; text-shadow: var(--outline, 0 0 .15em #000, 0 .06em .12em #000); }
   #status { position: fixed; top: 4px; left: 6px; padding: 2px 6px; border-radius: 4px; background: #000a; color: #fff; font: 12px system-ui, sans-serif; }
   #status:empty { display: none; }
 </style>
@@ -47,7 +48,7 @@
 <div id="status"></div>
 <script type="module">
 // Bump v with every lib.js change, or a cached old copy breaks this page.
-import { decode, twitchEvent, kickEvent, kickUrl, kickSubBadges, kickSubBadge, badgeMap, emoteMap, applyEmotes } from './lib.js?v=2';
+import { decode, outline, twitchEvent, kickEvent, kickUrl, kickSubBadges, kickSubBadge, badgeMap, emoteMap, applyEmotes } from './lib.js?v=3';
 
 // On GitHub Pages kick.json is read straight from the repo, so a key update needs no new Pages build.
 const pages = location.hostname.match(/^([\w-]+)\.github\.io$/);
@@ -244,12 +245,16 @@ function apply() {
   css.setProperty('--gap', cfg.gap);
   css.setProperty('--size', `${cfg.size}px`);
   css.setProperty('--color', cfg.color);
+  css.setProperty('--name', cfg.nameC);
+  if (cfg.ow) css.setProperty('--outline', outline(cfg.ow, cfg.oc));
+  else css.removeProperty('--outline');
   css.setProperty('--bg', cfg.bgOn ? cfg.bg : 'transparent');
   css.setProperty('--box', cfg.box + Math.round(cfg.boxA * 2.55).toString(16).padStart(2, '0'));
   css.setProperty('--radius', `${cfg.radius}px`);
   css.setProperty('--width', cfg.width ? `${cfg.width}px` : 'none');
   css.setProperty('--enter', `in-${cfg.enter}`);
   css.setProperty('--exit', `out-${cfg.exit}`);
+  document.body.classList.toggle('name-on', !!cfg.nameOn);
   document.body.classList.toggle('no-icons', !cfg.icons);
   document.body.classList.toggle('no-badges', !cfg.badges);
   document.body.dataset.bubble = cfg.bubble;
